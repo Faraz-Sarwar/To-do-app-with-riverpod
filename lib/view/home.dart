@@ -17,13 +17,14 @@ class Home extends ConsumerStatefulWidget {
 
 class _HomeState extends ConsumerState<Home> {
   final taskController = TextEditingController();
+  final editController = TextEditingController();
 
   @override
   Widget build(BuildContext context) {
-    print('Build');
     return Scaffold(
       appBar: AppBar(title: const Text('Riverpod learning'), centerTitle: true),
       body: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Consumer(
             builder: (context, ref, child) {
@@ -41,17 +42,73 @@ class _HomeState extends ConsumerState<Home> {
                         itemBuilder: (context, index) {
                           final currentTask = task[index];
                           return ListTile(
-                            title: Text(currentTask.task),
-                            subtitle: Text(currentTask.id),
+                            title: Text(
+                              currentTask.task,
+                              style: TextStyle(
+                                decoration: currentTask.isComplete
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                            ),
+                            subtitle: IconButton(
+                              onPressed: () {
+                                showDialog(
+                                  context: context,
+                                  builder: (_) {
+                                    return AlertDialog(
+                                      title: const Text('Edit task'),
+                                      content: TextFormField(
+                                        controller: editController,
+                                        decoration: InputDecoration(
+                                          enabledBorder: OutlineInputBorder(),
+                                          focusedBorder: OutlineInputBorder(),
+                                        ),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () {
+                                            Navigator.pop(context);
+                                          },
+                                          child: const Text('Cancel'),
+                                        ),
+                                        TextButton(
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: Colors.white,
+                                            backgroundColor: Colors.blue,
+                                          ),
+                                          onPressed: () {
+                                            if (editController.text.isEmpty) {
+                                              Navigator.pop(context);
+                                            } else {
+                                              ref
+                                                  .read(taskProvider.notifier)
+                                                  .edit(
+                                                    currentTask.id,
+                                                    editController.text,
+                                                  );
+                                              Navigator.pop(context);
+                                              editController.clear();
+                                            }
+                                          },
+                                          child: const Text('Edit'),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                );
+                              },
+                              icon: const Icon(Icons.edit),
+                            ),
                             leading: Checkbox(
                               value: currentTask.isComplete,
-                              onChanged: (value) {
-                                currentTask.isComplete = value!;
+                              onChanged: (_) {
+                                ref
+                                    .read(taskProvider.notifier)
+                                    .toggle(currentTask.id);
                               },
                             ),
                             trailing: IconButton(
                               onPressed: () {
-                                print('Consumer build- Delete');
                                 ref
                                     .read(taskProvider.notifier)
                                     .removeTodo(currentTask.id);
@@ -91,12 +148,11 @@ class _HomeState extends ConsumerState<Home> {
                     foregroundColor: Colors.white,
                   ),
                   onPressed: () {
-                    print('Add build');
                     ref
                         .read(taskProvider.notifier)
                         .addTodo(
-                          DateTime.now().microsecondsSinceEpoch.toString(),
-                          taskController.text,
+                          id: DateTime.now().microsecondsSinceEpoch.toString(),
+                          task: taskController.text.trim(),
                         );
                     taskController.clear();
                     Navigator.pop(context);
